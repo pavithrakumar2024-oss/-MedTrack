@@ -1,0 +1,86 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<h2 class="page-title">Medicine Records</h2>
+
+<form method="GET" action="/medicines" class="search-box">
+    <input type="text" name="search"
+    placeholder="Search medicine or batch number"
+    value="{{ search }}" class="form-control">
+
+    <button type="submit" class="btn btn-primary">
+        Search
+    </button>
+</form>
+
+<a href="/add" class="btn btn-success mb-3">
+    + Add New Medicine
+</a>
+
+<div class="table-responsive">
+
+<table class="table table-bordered table-hover">
+
+    <thead>
+        <tr>
+            <th>ID</th>
+            <th>Medicine Name</th>
+            <th>Batch Number</th>
+            <th>Quantity</th>
+            <th>Price</th>
+            <th>Expiry Date</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+
+    <tbody>
+
+    {% for m in medicines %}
+
+        <tr>
+            <td>{{ m.id }}</td>
+            <td>{{ m.name }}</td>
+            <td>{{ m.batch_number }}</td>
+            <td>{{ m.quantity }}</td>
+            <td>₹{{ "%.2f"|format(m.price) }}</td>
+            <td>{{ m.expiry_date }}</td>
+
+            <td>
+                <a href="/edit/{{ m.id }}"
+                class="btn btn-warning btn-sm">
+                    Edit
+                </a>
+
+                <form method="POST"
+                action="/delete/{{ m.id }}"
+                class="d-inline"
+                onsubmit="return confirmDelete()">
+
+                    <button type="submit"
+                    class="btn btn-danger btn-sm">
+                        Delete
+                    </button>
+
+                </form>
+            </td>
+        </tr>
+
+    {% else %}
+
+        <tr>
+            <td colspan="7" class="text-center">
+                No medicines found.
+            </td>
+        </tr>
+
+    {% endfor %}
+
+    </tbody>
+
+</table>
+
+</div>
+
+{% endblock %}

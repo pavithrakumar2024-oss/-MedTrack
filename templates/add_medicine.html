@@ -1,0 +1,45 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="form-container">
+
+    <h2>Add New Medicine</h2>
+
+    <form method="POST" action="/add">
+
+        <label>Medicine Name</label>
+        <input type="text" name="name"
+        class="form-control" required>
+
+        <label>Batch Number</label>
+        <input type="text" name="batch_number"
+        class="form-control" required>
+
+        <label>Quantity</label>
+        <input type="number" name="quantity"
+        class="form-control" min="0" required>
+
+        <label>Price (₹)</label>
+        <input type="number" name="price"
+        class="form-control" min="0" step="0.01" required>
+
+        <label>Expiry Date</label>
+        <input type="date" name="expiry_date"
+        class="form-control"
+        min="{{ '' }}" required>
+
+        <button type="submit" class="btn btn-primary mt-4">
+            Save Medicine
+        </button>
+
+        <a href="/medicines" class="btn btn-secondary mt-4">
+            Cancel
+        </a>
+
+    </form>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,76 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<h2 class="page-title">Medicine Expiry Alerts</h2>
+
+<h4 class="text-danger mt-4">Expired Medicines</h4>
+
+<div class="table-responsive">
+<table class="table table-bordered">
+
+    <thead>
+        <tr>
+            <th>Medicine</th>
+            <th>Batch Number</th>
+            <th>Quantity</th>
+            <th>Expiry Date</th>
+        </tr>
+    </thead>
+
+    <tbody>
+
+    {% for m in expired %}
+        <tr class="table-danger">
+            <td>{{ m.name }}</td>
+            <td>{{ m.batch_number }}</td>
+            <td>{{ m.quantity }}</td>
+            <td>{{ m.expiry_date }}</td>
+        </tr>
+    {% else %}
+        <tr>
+            <td colspan="4">No expired medicines.</td>
+        </tr>
+    {% endfor %}
+
+    </tbody>
+</table>
+</div>
+
+<h4 class="text-warning mt-5">
+    Expiring Within 30 Days
+</h4>
+
+<div class="table-responsive">
+<table class="table table-bordered">
+
+    <thead>
+        <tr>
+            <th>Medicine</th>
+            <th>Batch Number</th>
+            <th>Quantity</th>
+            <th>Expiry Date</th>
+        </tr>
+    </thead>
+
+    <tbody>
+
+    {% for m in expiring %}
+        <tr class="table-warning">
+            <td>{{ m.name }}</td>
+            <td>{{ m.batch_number }}</td>
+            <td>{{ m.quantity }}</td>
+            <td>{{ m.expiry_date }}</td>
+        </tr>
+    {% else %}
+        <tr>
+            <td colspan="4">No upcoming expiry alerts.</td>
+        </tr>
+    {% endfor %}
+
+    </tbody>
+</table>
+</div>
+
+{% endblock %}

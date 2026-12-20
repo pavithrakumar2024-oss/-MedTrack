@@ -1,0 +1,54 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<h2 class="page-title">MedTrack Dashboard</h2>
+
+<p>Overview of medicine availability and expiry status.</p>
+
+<div class="row g-4 mt-3">
+
+    <div class="col-md-4">
+        <div class="stat-card blue">
+            <h5>Total Medicines</h5>
+            <h2>{{ total }}</h2>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="stat-card green">
+            <h5>Total Stock Quantity</h5>
+            <h2>{{ quantity }}</h2>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="stat-card red">
+            <h5>Expired Medicines</h5>
+            <h2>{{ expired }}</h2>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="stat-card orange">
+            <h5>Expiring Within 30 Days</h5>
+            <h2>{{ expiring }}</h2>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="stat-card purple">
+            <h5>Low Stock Medicines</h5>
+            <h2>{{ low_stock }}</h2>
+        </div>
+    </div>
+
+</div>
+
+<div class="mt-5">
+    <a href="/add" class="btn btn-primary">+ Add Medicine</a>
+    <a href="/medicines" class="btn btn-success">View Records</a>
+</div>
+
+{% endblock %}

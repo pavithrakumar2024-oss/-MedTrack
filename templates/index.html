@@ -1,0 +1,56 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<section class="hero text-center">
+
+    <h1>Welcome to MedTrack</h1>
+
+    <h3>Medicine Expiry and Availability System</h3>
+
+    <p>
+        Manage medicine records, monitor expiry dates,
+        check medicine availability and receive alerts
+        for low-stock medicines.
+    </p>
+
+    <a href="/dashboard" class="btn btn-primary btn-lg">
+        Get Started
+    </a>
+
+    <a href="/medicines" class="btn btn-outline-primary btn-lg">
+        View Medicines
+    </a>
+
+</section>
+
+<div class="row mt-5 text-center">
+
+    <div class="col-md-4">
+        <div class="feature-card">
+            <h2>💊</h2>
+            <h4>Medicine Management</h4>
+            <p>Store and manage medicine information.</p>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="feature-card">
+            <h2>⏰</h2>
+            <h4>Expiry Monitoring</h4>
+            <p>Identify expired and soon-to-expire medicines.</p>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="feature-card">
+            <h2>📦</h2>
+            <h4>Stock Management</h4>
+            <p>Monitor available medicine quantities.</p>
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}

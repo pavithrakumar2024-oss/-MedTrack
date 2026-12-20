@@ -1,0 +1,50 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<h2 class="page-title">Low Stock Medicines</h2>
+
+<p>Medicines with available stock of 10 or fewer units.</p>
+
+<div class="table-responsive">
+
+<table class="table table-bordered table-hover">
+
+    <thead>
+        <tr>
+            <th>Medicine Name</th>
+            <th>Batch Number</th>
+            <th>Available Quantity</th>
+            <th>Price</th>
+        </tr>
+    </thead>
+
+    <tbody>
+
+    {% for m in medicines %}
+
+        <tr class="table-warning">
+            <td>{{ m.name }}</td>
+            <td>{{ m.batch_number }}</td>
+            <td>{{ m.quantity }}</td>
+            <td>₹{{ "%.2f"|format(m.price) }}</td>
+        </tr>
+
+    {% else %}
+
+        <tr>
+            <td colspan="4" class="text-center">
+                No low-stock medicines found.
+            </td>
+        </tr>
+
+    {% endfor %}
+
+    </tbody>
+
+</table>
+
+</div>
+
+{% endblock %}
