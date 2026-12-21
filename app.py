@@ -108,7 +108,7 @@ def medicines():
 
     records = conn.execute(
         """SELECT * FROM medicines
-        WHERE name LIKE ? OR batch_number LIKE ?
+        WHERE name LIKE ? OR batch LIKE ?
         ORDER BY id DESC""",
         ('%' + search + '%', '%' + search + '%')
     ).fetchall()
