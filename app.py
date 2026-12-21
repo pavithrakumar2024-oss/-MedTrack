@@ -140,7 +140,7 @@ def add_medicine():
     if request.method == "POST":
 
         name = request.form["name"].strip()
-        batch = request.form["batch_number"].strip()
+        batch_number = request.form["batch_number"].strip()
         quantity = int(request.form["quantity"])
         price = float(request.form["price"])
         expiry = request.form["expiry_date"]
@@ -155,7 +155,7 @@ def add_medicine():
             """INSERT INTO medicines
             (name, batch_number, quantity, price, expiry_date)
             VALUES (?, ?, ?, ?, ?)""",
-            (name, batch, quantity, price, expiry)
+            (name, batch_number, quantity, price, expiry)
         )
 
         conn.commit()
