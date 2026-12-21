@@ -38,7 +38,18 @@ def create_table():
 
     column_names = [column["name"] for column in columns]
 
-    # Add missing column without deleting existing records
+    # Add missing batch_number column
+    if "batch_number" not in column_names:
+        conn.execute(
+            "ALTER TABLE medicines ADD COLUMN batch_number TEXT"
+        )
+
+        if "batch" in column_names:
+            conn.execute(
+                "UPDATE medicines SET batch_number = batch"
+            )
+
+    # Add missing expiry_date column
     if "expiry_date" not in column_names:
         conn.execute(
             "ALTER TABLE medicines ADD COLUMN expiry_date TEXT"
