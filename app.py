@@ -15,7 +15,6 @@ def get_db_connection():
     conn.row_factory = sqlite3.Row
     return conn
 
-
 # Create database table
 def create_table():
     conn = get_db_connection()
@@ -27,9 +26,22 @@ def create_table():
             batch_number TEXT NOT NULL,
             quantity INTEGER NOT NULL,
             price REAL NOT NULL,
-            expiry_date TEXT NOT NULL
+            expiry_date TEXT
         )
     """)
+
+    # Check whether expiry_date column exists
+    columns = conn.execute(
+        "PRAGMA table_info(medicines)"
+    ).fetchall()
+
+    column_names = [column["name"] for column in columns]
+
+    # Add missing column without deleting existing records
+    if "expiry_date" not in column_names:
+        conn.execute(
+            "ALTER TABLE medicines ADD COLUMN expiry_date TEXT"
+        )
 
     conn.commit()
     conn.close()
