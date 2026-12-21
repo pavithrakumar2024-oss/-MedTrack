@@ -7,7 +7,8 @@ app = Flask(__name__)
 app.secret_key = "medtrack_secret_key"
 
 DATABASE = "medtrack.db"
-
+import os
+print("DATABASE LOCATION:", os.path.abspath(DATABASE))
 
 # Database connection
 def get_db_connection():
