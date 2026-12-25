@@ -1,4 +1,5 @@
 
+
 {% extends "base.html" %}
 
 {% block content %}
@@ -24,24 +25,19 @@
     <form method="POST" action="/add">
 
         <label>Medicine Name</label>
-        <input type="text" id="name" name="name"
-               class="form-control" required>
+        <input type="text" id="name" name="name" class="form-control" required>
 
         <label>Batch Number</label>
-        <input type="text" id="batch_number" name="batch_number"
-               class="form-control" required>
+        <input type="text" id="batch_number" name="batch_number" class="form-control" required>
 
         <label>Quantity</label>
-        <input type="number" id="quantity" name="quantity"
-               class="form-control" min="0" required>
+        <input type="number" id="quantity" name="quantity" class="form-control" min="0" required>
 
         <label>Price (₹)</label>
-        <input type="number" id="price" name="price"
-               class="form-control" min="0" step="0.01" required>
+        <input type="number" id="price" name="price" class="form-control" min="0" step="0.01" required>
 
         <label>Expiry Date</label>
-        <input type="date" id="expiry_date" name="expiry_date"
-               class="form-control" required>
+        <input type="date" id="expiry_date" name="expiry_date" class="form-control" required>
 
         <button type="submit" class="btn btn-primary mt-4">
             Save Medicine
@@ -70,32 +66,31 @@ async function startScanner() {
         message.innerText = "Checking available cameras...";
 
         if (!window.isSecureContext) {
-            throw new Error("Please open MedTrack using its HTTPS website.");
+            throw new Error("Please open the HTTPS website.");
         }
 
         if (typeof Html5Qrcode === "undefined") {
-            throw new Error("QR scanner library failed to load. Check your internet connection.");
+            throw new Error("Scanner library not loaded. Check internet.");
         }
+
+        // Ask the browser for camera permission
+        const stream = await navigator.mediaDevices.getUserMedia({
+            video: true
+        });
+
+        stream.getTracks().forEach(track => track.stop());
 
         scanner = new Html5Qrcode("reader");
 
         const cameras = await Html5Qrcode.getCameras();
 
         if (!cameras || cameras.length === 0) {
-            throw new Error("No camera found on this device.");
+            throw new Error("No camera found.");
         }
 
-        // Select rear camera if available
         let camera = cameras.find(cam =>
             /back|rear|environment/i.test(cam.label)
-        );
-
-        // Otherwise select the first available camera
-        if (!camera) {
-            camera = cameras[0];
-        }
-
-        message.innerText = "Opening " + (camera.label || "camera") + "...";
+        ) || cameras[0];
 
         await scanner.start(
             camera.id,
@@ -103,12 +98,8 @@ async function startScanner() {
                 fps: 15,
                 qrbox: function(width, height) {
                     let size = Math.floor(Math.min(width, height) * 0.75);
-                    return {
-                        width: size,
-                        height: size
-                    };
-                },
-                aspectRatio: 1.0
+                    return { width: size, height: size };
+                }
             },
 
             function(decodedText) {
@@ -117,15 +108,11 @@ async function startScanner() {
 
                     const medicine = JSON.parse(decodedText);
 
-                    document.getElementById("name").value =
-                        medicine.name || "";
-
+                    document.getElementById("name").value = medicine.name || "";
                     document.getElementById("batch_number").value =
                         medicine.batch_number || medicine.batch || "";
-
                     document.getElementById("quantity").value =
                         medicine.quantity ?? "";
-
                     document.getElementById("price").value =
                         medicine.price ?? "";
 
@@ -138,33 +125,25 @@ async function startScanner() {
 
                     document.getElementById("expiry_date").value = expiry;
 
-                    message.innerText =
-                        "QR scanned successfully! Check your medicine details.";
+                    message.innerText = "QR scanned successfully! Check the details.";
 
                     stopScanner();
 
                 } catch (error) {
-
                     message.innerText =
                         "QR code does not contain valid medicine details.";
-
                 }
 
             }
 
         );
 
-        message.innerText = "Camera started! Point it at the QR code.";
+        message.innerText = "Camera started! Scan your QR code.";
 
     } catch (error) {
 
         message.innerText = "Camera error: " + error.message;
-
-        console.error("QR Scanner Error:", error);
-
-        if (scanner && scanner.isScanning) {
-            await stopScanner();
-        }
+        console.error(error);
 
     }
 
@@ -173,14 +152,12 @@ async function startScanner() {
 async function stopScanner() {
 
     if (scanner && scanner.isScanning) {
-
         try {
             await scanner.stop();
             scanner.clear();
         } catch (error) {
-            console.error("Camera stop error:", error);
+            console.error(error);
         }
-
     }
 
 }
