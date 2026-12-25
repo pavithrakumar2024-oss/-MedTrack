@@ -1,4 +1,3 @@
-
 {% extends "base.html" %}
 
 {% block content %}
@@ -7,28 +6,43 @@
 
     <h2>Add New Medicine</h2>
 
+    <!-- QR Scanner Button -->
+    <button type="button" class="btn btn-success mb-3"
+            onclick="startScanner()">
+        📷 Scan QR Code
+    </button>
+
+    <button type="button" class="btn btn-secondary mb-3"
+            onclick="stopScanner()">
+        Stop Camera
+    </button>
+
+    <!-- Camera Scanner -->
+    <div id="reader" style="width:100%; max-width:400px;"></div>
+
+    <p id="scan-message" style="color:green;"></p>
+
     <form method="POST" action="/add">
 
         <label>Medicine Name</label>
-        <input type="text" name="name"
-        class="form-control" required>
+        <input type="text" id="name" name="name"
+               class="form-control" required>
 
         <label>Batch Number</label>
-        <input type="text" name="batch_number"
-        class="form-control" required>
+        <input type="text" id="batch_number" name="batch_number"
+               class="form-control" required>
 
         <label>Quantity</label>
-        <input type="number" name="quantity"
-        class="form-control" min="0" required>
+        <input type="number" id="quantity" name="quantity"
+               class="form-control" min="0" required>
 
         <label>Price (₹)</label>
-        <input type="number" name="price"
-        class="form-control" min="0" step="0.01" required>
+        <input type="number" id="price" name="price"
+               class="form-control" min="0" step="0.01" required>
 
         <label>Expiry Date</label>
-        <input type="date" name="expiry_date"
-        class="form-control"
-        min="{{ '' }}" required>
+        <input type="date" id="expiry_date" name="expiry_date"
+               class="form-control" required>
 
         <button type="submit" class="btn btn-primary mt-4">
             Save Medicine
@@ -41,5 +55,95 @@
     </form>
 
 </div>
+
+<!-- QR Scanner Library -->
+<script src="https://unpkg.com/html5-qrcode"></script>
+
+<script>
+
+let scanner = null;
+
+function startScanner() {
+
+    document.getElementById("scan-message").innerText =
+        "Opening camera... Please allow camera permission.";
+
+    scanner = new Html5Qrcode("reader");
+
+    scanner.start(
+        { facingMode: "environment" },
+        {
+            fps: 10,
+            qrbox: { width: 250, height: 250 }
+        },
+
+        function(decodedText) {
+
+            try {
+
+                let medicine = JSON.parse(decodedText);
+
+                document.getElementById("name").value =
+                    medicine.name || "";
+
+                document.getElementById("batch_number").value =
+                    medicine.batch_number || medicine.batch || "";
+
+                document.getElementById("quantity").value =
+                    medicine.quantity ?? "";
+
+                document.getElementById("price").value =
+                    medicine.price ?? "";
+
+                let expiry = medicine.expiry_date || medicine.expiry || "";
+
+                // Convert DD-MM-YYYY to YYYY-MM-DD if needed
+                if (/^\d{2}-\d{2}-\d{4}$/.test(expiry)) {
+                    let parts = expiry.split("-");
+                    expiry = parts[2] + "-" + parts[1] + "-" + parts[0];
+                }
+
+                document.getElementById("expiry_date").value = expiry;
+
+                document.getElementById("scan-message").innerText =
+                    "QR scanned successfully! Check the details below.";
+
+                stopScanner();
+
+            } catch (error) {
+
+                document.getElementById("scan-message").innerText =
+                    "This QR code does not contain medicine details in the required format.";
+
+            }
+
+        },
+
+        function(errorMessage) {
+            // Ignore scanning errors while camera is running
+        }
+
+    ).catch(function(error) {
+
+        document.getElementById("scan-message").innerText =
+            "Unable to open camera. Please allow camera permission.";
+
+    });
+
+}
+
+function stopScanner() {
+
+    if (scanner && scanner.isScanning) {
+
+        scanner.stop().then(function() {
+            scanner.clear();
+        });
+
+    }
+
+}
+
+</script>
 
 {% endblock %}
