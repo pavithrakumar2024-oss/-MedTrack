@@ -145,7 +145,7 @@ def add_medicine():
         price = float(request.form["price"])
         expiry = request.form["expiry_date"]
 
-        if not name or not batch or quantity < 0 or price < 0:
+        if not name or not batch_number or quantity < 0 or price < 0:
             flash("Please enter valid medicine details.")
             return redirect(url_for("add_medicine"))
 
