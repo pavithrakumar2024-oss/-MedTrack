@@ -150,13 +150,29 @@ def add_medicine():
             return redirect(url_for("add_medicine"))
 
         conn = get_db_connection()
+        columns = [
+            column["name"]
+            for column in conn.execute(
+                 "PRAGMA table_info(medicines)"
+            ).fetchall()
+        ]
+        if "batch" in columns:
+            conn.execute(
+                """INSERT INTO medicines
+                (name, batch, batch_number, quantity, price, expiry_date)
+                VALUES (?, ?, ?, ?, ?, ?)""",
+                (name, batch_number, batch_number, quantity, price, expiry)
+            )
+        else:
+            conn.execute(
+                """INSERT INTO medicines
+                (name, batch_number, quantity, price, expiry_date)
+                VALUES (?, ?, ?, ?, ?)""",
+                (name, batch_number, quantity, price, expiry)
+            )
 
-        conn.execute(
-            """INSERT INTO medicines
-            (name, batch_number, quantity, price, expiry_date)
-            VALUES (?, ?, ?, ?, ?)""",
-            (name, batch_number, quantity, price, expiry)
-        )
+
+        
 
         conn.commit()
         conn.close()
