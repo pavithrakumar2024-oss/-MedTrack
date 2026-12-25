@@ -1,14 +1,17 @@
 
 from flask import Flask, render_template, request, redirect, url_for, flash
 import sqlite3
+import os
+import math
 from datetime import date, timedelta
 
 app = Flask(__name__)
-app.secret_key = "medtrack_secret_key"
+app.secret_key = os.environ.get("SECRET_KEY", "medtrack_secret_key")
 
-DATABASE = "medtrack.db"
-import os
-print("DATABASE LOCATION:", os.path.abspath(DATABASE))
+DATABASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "medtrack.db")
+
+print("DATABASE LOCATION:", DATABASE)
+
 
 # Database connection
 def get_db_connection():
@@ -17,47 +20,83 @@ def get_db_connection():
     conn.execute("PRAGMA busy_timeout = 30000")
     return conn
 
-# Create database table
+
+# Create or update database table
 def create_table():
     conn = get_db_connection()
 
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS medicines (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            batch_number TEXT NOT NULL,
-            quantity INTEGER NOT NULL,
-            price REAL NOT NULL,
-            expiry_date TEXT
-        )
-    """)
+    try:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS medicines (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                batch_number TEXT,
+                quantity INTEGER NOT NULL,
+                price REAL NOT NULL,
+                expiry_date TEXT
+            )
+        """)
 
-    # Check whether expiry_date column exists
-    columns = conn.execute(
-        "PRAGMA table_info(medicines)"
-    ).fetchall()
+        columns = [
+            column["name"]
+            for column in conn.execute(
+                "PRAGMA table_info(medicines)"
+            ).fetchall()
+        ]
 
-    column_names = [column["name"] for column in columns]
-
-    # Add missing batch_number column
-    if "batch_number" not in column_names:
-        conn.execute(
-            "ALTER TABLE medicines ADD COLUMN batch_number TEXT"
-        )
-
-        if "batch" in column_names:
+        # Add batch_number if missing
+        if "batch_number" not in columns:
             conn.execute(
-                "UPDATE medicines SET batch_number = batch"
+                "ALTER TABLE medicines ADD COLUMN batch_number TEXT"
             )
 
-    # Add missing expiry_date column
-    if "expiry_date" not in column_names:
-        conn.execute(
-            "ALTER TABLE medicines ADD COLUMN expiry_date TEXT"
-        )
+            # Copy old batch values if available
+            if "batch" in columns:
+                conn.execute("""
+                    UPDATE medicines
+                    SET batch_number = batch
+                """)
 
-    conn.commit()
-    conn.close()
+        # Add expiry_date if missing
+        if "expiry_date" not in columns:
+            conn.execute(
+                "ALTER TABLE medicines ADD COLUMN expiry_date TEXT"
+            )
+
+        conn.commit()
+
+    finally:
+        conn.close()
+
+
+# Validate medicine details
+def get_medicine_details():
+
+    name = request.form.get("name", "").strip()
+    batch_number = request.form.get("batch_number", "").strip()
+    quantity_text = request.form.get("quantity", "").strip()
+    price_text = request.form.get("price", "").strip()
+    expiry = request.form.get("expiry_date", "").strip()
+
+    if not name or not batch_number:
+        raise ValueError("Medicine name and batch number are required.")
+
+    try:
+        quantity = int(quantity_text)
+        price = float(price_text)
+    except (ValueError, TypeError):
+        raise ValueError("Enter valid quantity and price.")
+
+    if quantity < 0 or price < 0 or not math.isfinite(price):
+        raise ValueError("Quantity and price cannot be negative.")
+
+    if expiry:
+        try:
+            date.fromisoformat(expiry)
+        except ValueError:
+            raise ValueError("Enter a valid expiry date.")
+
+    return name, batch_number, quantity, price, expiry or None
 
 
 # Home page
@@ -72,33 +111,44 @@ def dashboard():
 
     conn = get_db_connection()
 
-    total = conn.execute(
-        "SELECT COUNT(*) FROM medicines"
-    ).fetchone()[0]
+    try:
+        total = conn.execute(
+            "SELECT COUNT(*) FROM medicines"
+        ).fetchone()[0]
 
-    quantity = conn.execute(
-        "SELECT COALESCE(SUM(quantity), 0) FROM medicines"
-    ).fetchone()[0]
+        quantity = conn.execute(
+            "SELECT COALESCE(SUM(quantity), 0) FROM medicines"
+        ).fetchone()[0]
 
-    today = date.today().isoformat()
-    next_month = (date.today() + timedelta(days=30)).isoformat()
+        today = date.today()
+        today_text = today.isoformat()
+        next_month = (today + timedelta(days=30)).isoformat()
 
-    expired = conn.execute(
-        "SELECT COUNT(*) FROM medicines WHERE expiry_date < ?",
-        (today,)
-    ).fetchone()[0]
+        expired = conn.execute(
+            """
+            SELECT COUNT(*) FROM medicines
+            WHERE expiry_date < ?
+            AND expiry_date IS NOT NULL
+            AND expiry_date != ''
+            """,
+            (today_text,)
+        ).fetchone()[0]
 
-    expiring = conn.execute(
-        """SELECT COUNT(*) FROM medicines
-        WHERE expiry_date >= ? AND expiry_date <= ?""",
-        (today, next_month)
-    ).fetchone()[0]
+        expiring = conn.execute(
+            """
+            SELECT COUNT(*) FROM medicines
+            WHERE expiry_date >= ?
+            AND expiry_date <= ?
+            """,
+            (today_text, next_month)
+        ).fetchone()[0]
 
-    low_stock = conn.execute(
-        "SELECT COUNT(*) FROM medicines WHERE quantity <= 10"
-    ).fetchone()[0]
+        low_stock = conn.execute(
+            "SELECT COUNT(*) FROM medicines WHERE quantity <= 10"
+        ).fetchone()[0]
 
-    conn.close()
+    finally:
+        conn.close()
 
     return render_template(
         "dashboard.html",
@@ -114,18 +164,22 @@ def dashboard():
 @app.route("/medicines")
 def medicines():
 
-    search = request.args.get("search", "")
+    search = request.args.get("search", "").strip()
 
     conn = get_db_connection()
 
-    records = conn.execute(
-        """SELECT * FROM medicines
-        WHERE name LIKE ? OR batch_number LIKE ?
-        ORDER BY id DESC""",
-        ('%' + search + '%', '%' + search + '%')
-    ).fetchall()
+    try:
+        records = conn.execute(
+            """
+            SELECT * FROM medicines
+            WHERE name LIKE ? OR batch_number LIKE ?
+            ORDER BY id DESC
+            """,
+            ('%' + search + '%', '%' + search + '%')
+        ).fetchall()
 
-    conn.close()
+    finally:
+        conn.close()
 
     return render_template(
         "medicines.html",
@@ -140,47 +194,40 @@ def add_medicine():
 
     if request.method == "POST":
 
-        name = request.form["name"].strip()
-        batch_number = request.form["batch_number"].strip()
-        quantity = int(request.form["quantity"])
-        price = float(request.form["price"])
-        expiry = request.form["expiry_date"]
+        try:
+            name, batch_number, quantity, price, expiry = (
+                get_medicine_details()
+            )
 
-        if not name or not batch_number or quantity < 0 or price < 0:
-            flash("Please enter valid medicine details.")
+            conn = get_db_connection()
+
+            try:
+                conn.execute(
+                    """
+                    INSERT INTO medicines
+                    (name, batch_number, quantity, price, expiry_date)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (name, batch_number, quantity, price, expiry)
+                )
+
+                conn.commit()
+
+            finally:
+                conn.close()
+
+            flash("Medicine added successfully!")
+            return redirect(url_for("medicines"))
+
+        except ValueError as e:
+            flash(str(e))
             return redirect(url_for("add_medicine"))
 
-        conn = get_db_connection()
-        columns = [
-            column["name"]
-            for column in conn.execute(
-                 "PRAGMA table_info(medicines)"
-            ).fetchall()
-        ]
-        if "batch" in columns:
-            conn.execute(
-                """INSERT INTO medicines
-                (name, batch, batch_number, quantity, price, expiry_date)
-                VALUES (?, ?, ?, ?, ?, ?)""",
-                (name, batch_number, batch_number, quantity, price, expiry)
-            )
-        else:
-            conn.execute(
-                """INSERT INTO medicines
-                (name, batch_number, quantity, price, expiry_date)
-                VALUES (?, ?, ?, ?, ?)""",
-                (name, batch_number, quantity, price, expiry)
-            )
-
-
-        
-
-        conn.commit()
-        conn.close()
-
-        flash("Medicine added successfully!")
-
-        return redirect(url_for("medicines"))
+        except sqlite3.Error as e:
+            print("DATABASE ERROR:", e)
+            app.logger.exception("Error adding medicine")
+            flash("Database error: " + str(e))
+            return redirect(url_for("add_medicine"))
 
     return render_template("add_medicine.html")
 
@@ -191,47 +238,54 @@ def edit_medicine(id):
 
     conn = get_db_connection()
 
-    medicine = conn.execute(
-        "SELECT * FROM medicines WHERE id = ?",
-        (id,)
-    ).fetchone()
+    try:
+        medicine = conn.execute(
+            "SELECT * FROM medicines WHERE id = ?",
+            (id,)
+        ).fetchone()
 
-    if medicine is None:
+        if medicine is None:
+            flash("Medicine not found.")
+            return redirect(url_for("medicines"))
+
+        if request.method == "POST":
+
+            try:
+                name, batch_number, quantity, price, expiry = (
+                    get_medicine_details()
+                )
+
+                conn.execute(
+                    """
+                    UPDATE medicines SET
+                    name = ?,
+                    batch_number = ?,
+                    quantity = ?,
+                    price = ?,
+                    expiry_date = ?
+                    WHERE id = ?
+                    """,
+                    (name, batch_number, quantity, price, expiry, id)
+                )
+
+                conn.commit()
+
+                flash("Medicine updated successfully!")
+                return redirect(url_for("medicines"))
+
+            except ValueError as e:
+                flash(str(e))
+                return redirect(url_for("edit_medicine", id=id))
+
+            except sqlite3.Error:
+                app.logger.exception("Error updating medicine")
+                flash("Database error! Medicine could not be updated.")
+                return redirect(url_for("edit_medicine", id=id))
+
+        return render_template("edit.html", medicine=medicine)
+
+    finally:
         conn.close()
-        flash("Medicine not found.")
-        return redirect(url_for("medicines"))
-
-    if request.method == "POST":
-
-        name = request.form["name"].strip()
-        batch = request.form["batch_number"].strip()
-        quantity = int(request.form["quantity"])
-        price = float(request.form["price"])
-        expiry = request.form["expiry_date"]
-
-        if not name or not batch or quantity < 0 or price < 0:
-            flash("Please enter valid details.")
-            conn.close()
-            return redirect(url_for("edit_medicine", id=id))
-
-        conn.execute(
-            """UPDATE medicines SET
-            name=?, batch_number=?, quantity=?,
-            price=?, expiry_date=?
-            WHERE id=?""",
-            (name, batch, quantity, price, expiry, id)
-        )
-
-        conn.commit()
-        conn.close()
-
-        flash("Medicine updated successfully!")
-
-        return redirect(url_for("medicines"))
-
-    conn.close()
-
-    return render_template("edit.html", medicine=medicine)
 
 
 # Delete medicine
@@ -240,15 +294,25 @@ def delete_medicine(id):
 
     conn = get_db_connection()
 
-    conn.execute(
-        "DELETE FROM medicines WHERE id=?",
-        (id,)
-    )
+    try:
+        cursor = conn.execute(
+            "DELETE FROM medicines WHERE id = ?",
+            (id,)
+        )
 
-    conn.commit()
-    conn.close()
+        conn.commit()
 
-    flash("Medicine deleted successfully!")
+        if cursor.rowcount > 0:
+            flash("Medicine deleted successfully!")
+        else:
+            flash("Medicine not found.")
+
+    except sqlite3.Error:
+        app.logger.exception("Error deleting medicine")
+        flash("Database error! Medicine could not be deleted.")
+
+    finally:
+        conn.close()
 
     return redirect(url_for("medicines"))
 
@@ -257,24 +321,36 @@ def delete_medicine(id):
 @app.route("/expiry-alerts")
 def expiry_alerts():
 
-    today = date.today().isoformat()
-    next_month = (date.today() + timedelta(days=30)).isoformat()
+    today = date.today()
+    today_text = today.isoformat()
+    next_month = (today + timedelta(days=30)).isoformat()
 
     conn = get_db_connection()
 
-    expired = conn.execute(
-        "SELECT * FROM medicines WHERE expiry_date < ?",
-        (today,)
-    ).fetchall()
+    try:
+        expired = conn.execute(
+            """
+            SELECT * FROM medicines
+            WHERE expiry_date < ?
+            AND expiry_date IS NOT NULL
+            AND expiry_date != ''
+            ORDER BY expiry_date
+            """,
+            (today_text,)
+        ).fetchall()
 
-    expiring = conn.execute(
-        """SELECT * FROM medicines
-        WHERE expiry_date >= ? AND expiry_date <= ?
-        ORDER BY expiry_date""",
-        (today, next_month)
-    ).fetchall()
+        expiring = conn.execute(
+            """
+            SELECT * FROM medicines
+            WHERE expiry_date >= ?
+            AND expiry_date <= ?
+            ORDER BY expiry_date
+            """,
+            (today_text, next_month)
+        ).fetchall()
 
-    conn.close()
+    finally:
+        conn.close()
 
     return render_template(
         "expiry_alerts.html",
@@ -289,22 +365,32 @@ def low_stock():
 
     conn = get_db_connection()
 
-    records = conn.execute(
-        """SELECT * FROM medicines
-        WHERE quantity <= 10
-        ORDER BY quantity"""
-    ).fetchall()
+    try:
+        records = conn.execute(
+            """
+            SELECT * FROM medicines
+            WHERE quantity <= 10
+            ORDER BY quantity
+            """
+        ).fetchall()
 
-    conn.close()
+    finally:
+        conn.close()
 
     return render_template(
         "low_stock.html",
         medicines=records
     )
 
-# Create or update database when application starts
+
+# Create database when application starts
 create_table()
 
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=True)
 
+# Run Flask application
+if __name__ == "__main__":
+    app.run(
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", 5000)),
+        debug=os.environ.get("FLASK_DEBUG") == "1"
+    )
