@@ -160,9 +160,9 @@ def add_medicine():
         if "batch" in columns:
             conn.execute(
                 """INSERT INTO medicines
-                (name, batch, batch_number, quantity, price, expiry_date)
-                VALUES (?, ?, ?, ?, ?, ?)""",
-                (name, batch_number, batch_number, quantity, price, expiry)
+                (name, batch_number, quantity, price, expiry_date)
+                VALUES (?, ?, ?, ?, ?)""",
+                (name, batch_number, quantity, price, expiry)
             )
         else:
             conn.execute(
