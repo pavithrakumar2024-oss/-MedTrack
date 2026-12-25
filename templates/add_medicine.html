@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 
 {% block content %}
@@ -6,7 +7,6 @@
 
     <h2>Add New Medicine</h2>
 
-    <!-- QR Scanner Button -->
     <button type="button" class="btn btn-success mb-3"
             onclick="startScanner()">
         📷 Scan QR Code
@@ -17,7 +17,6 @@
         Stop Camera
     </button>
 
-    <!-- Camera Scanner -->
     <div id="reader" style="width:100%; max-width:400px;"></div>
 
     <p id="scan-message" style="color:green;"></p>
@@ -56,89 +55,131 @@
 
 </div>
 
-<!-- QR Scanner Library -->
 <script src="https://unpkg.com/html5-qrcode"></script>
 
 <script>
 
 let scanner = null;
 
-function startScanner() {
+async function startScanner() {
 
-    document.getElementById("scan-message").innerText =
-        "Opening camera... Please allow camera permission.";
+    const message = document.getElementById("scan-message");
 
-    scanner = new Html5Qrcode("reader");
+    try {
 
-    scanner.start(
-        { facingMode: "environment" },
-        {
-            fps: 10,
-            qrbox: { width: 250, height: 250 }
-        },
+        message.innerText = "Checking available cameras...";
 
-        function(decodedText) {
+        if (!window.isSecureContext) {
+            throw new Error("Please open MedTrack using its HTTPS website.");
+        }
 
-            try {
+        if (typeof Html5Qrcode === "undefined") {
+            throw new Error("QR scanner library failed to load. Check your internet connection.");
+        }
 
-                let medicine = JSON.parse(decodedText);
+        scanner = new Html5Qrcode("reader");
 
-                document.getElementById("name").value =
-                    medicine.name || "";
+        const cameras = await Html5Qrcode.getCameras();
 
-                document.getElementById("batch_number").value =
-                    medicine.batch_number || medicine.batch || "";
+        if (!cameras || cameras.length === 0) {
+            throw new Error("No camera found on this device.");
+        }
 
-                document.getElementById("quantity").value =
-                    medicine.quantity ?? "";
+        // Select rear camera if available
+        let camera = cameras.find(cam =>
+            /back|rear|environment/i.test(cam.label)
+        );
 
-                document.getElementById("price").value =
-                    medicine.price ?? "";
+        // Otherwise select the first available camera
+        if (!camera) {
+            camera = cameras[0];
+        }
 
-                let expiry = medicine.expiry_date || medicine.expiry || "";
+        message.innerText = "Opening " + (camera.label || "camera") + "...";
 
-                // Convert DD-MM-YYYY to YYYY-MM-DD if needed
-                if (/^\d{2}-\d{2}-\d{4}$/.test(expiry)) {
-                    let parts = expiry.split("-");
-                    expiry = parts[2] + "-" + parts[1] + "-" + parts[0];
+        await scanner.start(
+            camera.id,
+            {
+                fps: 15,
+                qrbox: function(width, height) {
+                    let size = Math.floor(Math.min(width, height) * 0.75);
+                    return {
+                        width: size,
+                        height: size
+                    };
+                },
+                aspectRatio: 1.0
+            },
+
+            function(decodedText) {
+
+                try {
+
+                    const medicine = JSON.parse(decodedText);
+
+                    document.getElementById("name").value =
+                        medicine.name || "";
+
+                    document.getElementById("batch_number").value =
+                        medicine.batch_number || medicine.batch || "";
+
+                    document.getElementById("quantity").value =
+                        medicine.quantity ?? "";
+
+                    document.getElementById("price").value =
+                        medicine.price ?? "";
+
+                    let expiry = medicine.expiry_date || medicine.expiry || "";
+
+                    if (/^\d{2}-\d{2}-\d{4}$/.test(expiry)) {
+                        let parts = expiry.split("-");
+                        expiry = parts[2] + "-" + parts[1] + "-" + parts[0];
+                    }
+
+                    document.getElementById("expiry_date").value = expiry;
+
+                    message.innerText =
+                        "QR scanned successfully! Check your medicine details.";
+
+                    stopScanner();
+
+                } catch (error) {
+
+                    message.innerText =
+                        "QR code does not contain valid medicine details.";
+
                 }
-
-                document.getElementById("expiry_date").value = expiry;
-
-                document.getElementById("scan-message").innerText =
-                    "QR scanned successfully! Check the details below.";
-
-                stopScanner();
-
-            } catch (error) {
-
-                document.getElementById("scan-message").innerText =
-                    "This QR code does not contain medicine details in the required format.";
 
             }
 
-        },
+        );
 
-        function(errorMessage) {
-            // Ignore scanning errors while camera is running
+        message.innerText = "Camera started! Point it at the QR code.";
+
+    } catch (error) {
+
+        message.innerText = "Camera error: " + error.message;
+
+        console.error("QR Scanner Error:", error);
+
+        if (scanner && scanner.isScanning) {
+            await stopScanner();
         }
 
-    ).catch(function(error) {
-
-        document.getElementById("scan-message").innerText =
-            "Unable to open camera. Please allow camera permission.";
-
-    });
+    }
 
 }
 
-function stopScanner() {
+async function stopScanner() {
 
     if (scanner && scanner.isScanning) {
 
-        scanner.stop().then(function() {
+        try {
+            await scanner.stop();
             scanner.clear();
-        });
+        } catch (error) {
+            console.error("Camera stop error:", error);
+        }
 
     }
 
@@ -147,3 +188,4 @@ function stopScanner() {
 </script>
 
 {% endblock %}
+
