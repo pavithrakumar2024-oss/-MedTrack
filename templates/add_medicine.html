@@ -71,10 +71,19 @@ function startScanner() {
     scanner = new Html5Qrcode("reader");
 
     scanner.start(
-        { facingMode: "environment" },
         {
-            fps: 10,
-            qrbox: { width: 250, height: 250 }
+            facingMode: { ideal: "environment" }
+        },
+        {
+            fps: 15,
+            qrbox: function(viewfinderWidth, viewfinderHeight) {
+                let size = Math.min(viewfinderWidth, viewfinderHeight) * 0.75;
+                return {
+                    width: size,
+                    height: size
+                };
+            },
+            aspectRatio: 1.0
         },
 
         function(decodedText) {
