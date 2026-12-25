@@ -202,13 +202,43 @@ def add_medicine():
             conn = get_db_connection()
 
             try:
+                columns = [
+                    column["name"]
+                    for column in conn.execute(
+                        "PRAGMA table_info(medicines)"
+                    ).fetchall()
+                ]
+                
+                insert_columns = [
+                    "name",
+                    "batch_number",
+                    "quantity",
+                    "price",
+                    "expiry_date"
+                ]
+                values = [
+                    name,
+                    batch_number,
+                    quantity,
+                    price,
+                    expiry or ""
+                ]
+                # Support old database batch column
+                if "batch" in columns:
+                    insert_columns.append("batch")
+                    values.append(batch_number)
+                # Support old database expiry column
+                if "expiry" in columns:
+                    insert_columns.append("expiry")
+                    values.append(expiry or "")
+                placeholders = ", ".join(["?"] * len(insert_columns))
+                column_names = ", ".join(insert_columns)
                 conn.execute(
-                    """
-                    INSERT INTO medicines
-                    (name, batch_number, quantity, price, expiry_date)
-                    VALUES (?, ?, ?, ?, ?)
+                    f"""
+                    INSERT INTO medicines ({column_names})
+                    VALUES ({placeholders})
                     """,
-                    (name, batch_number, quantity, price, expiry)
+                    values
                 )
 
                 conn.commit()
